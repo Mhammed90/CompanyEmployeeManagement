@@ -1,9 +1,11 @@
-﻿using AutoMapper;
+﻿using System.Dynamic;
+using AutoMapper;
 using Contracts;
 using Entities.Exceptions;
 using Entities.Models;
 using Service.Contracts;
 using Shared.DataTransferObjects;
+using Shared.RequestFeatures;
 
 namespace Service;
 
@@ -12,21 +14,34 @@ internal sealed class EmployeeService : IEmployeeService
     private readonly IRepositoryManager _repositoryManager;
     private readonly ILoggerManager _logger;
     private readonly IMapper _mapper;
+    private readonly IDataShaper<EmployeeDto> _dataShaper;
 
-    public EmployeeService(IRepositoryManager repositoryManager, ILoggerManager logger, IMapper mapper)
+    public EmployeeService(IRepositoryManager repositoryManager, ILoggerManager logger, IMapper mapper,
+        IDataShaper<EmployeeDto> dataShaper)
     {
         _repositoryManager = repositoryManager;
         _logger = logger;
         _mapper = mapper;
+        _dataShaper = dataShaper;
     }
 
-    public async Task<IEnumerable<EmployeeDto>> GetEmployeesAsync(Guid companyId, bool trackChanges)
+    public async Task<(IEnumerable<ExpandoObject>employees, MetaData metaData)> GetEmployeesAsync(Guid companyId,
+        EmployeeParameters employeeParameters,
+        bool trackChanges)
     {
+        if (!employeeParameters.ValidAgeRange)
+            throw new MaxAgeRangeBadRequestException();
         await CheckIfCompanyExists(companyId, trackChanges);
-        var employees = _repositoryManager.Employee.GetEmployeesAsync(companyId, trackChanges);
-        var employeesDto = _mapper.Map<IEnumerable<EmployeeDto>>(employees);
-        return employeesDto;
+        var employeesWithMetaData = await _repositoryManager.Employee
+            .GetEmployeesAsync(companyId, employeeParameters, trackChanges);
+        var employeesDto =
+            _mapper.Map<IEnumerable<EmployeeDto>>(employeesWithMetaData);
+        var shapedData = _dataShaper.ShapeData(employeesDto,
+            employeeParameters.Fields);
+
+        return (employees: shapedData, metaData: employeesWithMetaData.MetaData);
     }
+
 
     public async Task<EmployeeDto> GetEmployeeAsync(Guid companyId, Guid employeeId, bool trackChanges)
     {
@@ -44,6 +59,8 @@ internal sealed class EmployeeService : IEmployeeService
         bool trackChanges)
     {
         await CheckIfCompanyExists(companyId, trackChanges);
+        // to trim the name for the employee
+        //      employeeForCreation = employeeForCreation with { Name = employeeForCreation.Name?.Trim() };
 
         var employeeEntity = _mapper.Map<Employee>(employeeForCreation);
 

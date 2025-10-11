@@ -11,13 +11,14 @@ public class MappingProfile : Profile
         CreateMap<Company, CompanyDto>()
             .ForMember(c => c.FullAddress,
                 opt
-                    => opt.MapFrom(x => $"{x.Address} {x.Country}"));
+                    => opt.MapFrom(x => $"{x.Address} {x.Country}")).ReverseMap();
 
-        CreateMap<Employee, EmployeeDto>();
-        CreateMap<CompanyForCreationDto, Company>();
-        CreateMap<EmployeeForCreationDto, Employee>();
+        CreateMap<Employee, EmployeeDto>().ReverseMap();
+        CreateMap<CompanyForCreationDto, Company>().ReverseMap();
+        CreateMap<EmployeeForCreationDto, Employee>().ReverseMap();
 
-        CreateMap<EmployeeForUpdateDto, Employee>(); 
-        CreateMap<CompanyForUpdateDto, Company>();
+        CreateMap<EmployeeForUpdateDto, Employee>().ReverseMap();
+        CreateMap<CompanyForUpdateDto, Company>().ReverseMap();
+        CreateMap<User, UserForRegistrationDto>().ReverseMap();
     }
 }

@@ -4,6 +4,7 @@ using Entities.Exceptions;
 using Entities.Models;
 using Service.Contracts;
 using Shared.DataTransferObjects;
+using Shared.RequestFeatures;
 
 namespace Service;
 
@@ -20,13 +21,15 @@ internal sealed class CompanyService : ICompanyService
         _mapper = mapper;
     }
 
-    public async Task<IEnumerable<CompanyDto>> GetAllCompaniesAsync(bool trackChanges)
+    public async Task<(IEnumerable<CompanyDto> companies, MetaData metaData)> GetAllCompaniesAsync(CompanyParameters companyParameters,
+        bool trackChanges)
     {
-        var companies = await _repositoryManager.Company.GetAllCompaniesAsync(trackChanges);
+        var companiesWithMetaDate = await _repositoryManager.Company.GetAllCompaniesAsync(companyParameters, trackChanges);
 
-        var companiesDto = _mapper.Map<IEnumerable<CompanyDto>>(companies);
+        var companiesDto = _mapper.Map<IEnumerable<CompanyDto>>(companiesWithMetaDate);
 
-        return companiesDto;
+        return (companies: companiesDto, metaData: companiesWithMetaDate.MetaData); 
+        
     }
 
     public async Task<CompanyDto> GetCompanyAsync(Guid companyId, bool trackChanges)

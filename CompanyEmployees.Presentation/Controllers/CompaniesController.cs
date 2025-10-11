@@ -1,15 +1,22 @@
-﻿using CompanyEmployees.Presentation.ActionFilters;
+﻿using System.Text.Json;
+using CompanyEmployees.Presentation.ActionFilters;
 using CompanyEmployees.Presentation.ModelBinders;
 using Entities.Exceptions;
+using Marvin.Cache.Headers;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Binders;
 using Service.Contracts;
 using Shared.DataTransferObjects;
+using Shared.RequestFeatures;
 
 namespace CompanyEmployees.Presentation.Controllers;
 
 [Route("api/companies")]
 [ApiController]
+[ResponseCache(CacheProfileName = "120SecondsDuration")]
+[ApiExplorerSettings(GroupName = "v1")] 
+
 public class CompaniesController : ControllerBase
 {
     private readonly IServiceManager _serviceManager;
@@ -19,14 +26,26 @@ public class CompaniesController : ControllerBase
         this._serviceManager = serviceManager;
     }
 
-    [HttpGet]
-    public async Task<IActionResult> GetAllCompanies(bool trackChanges)
+    // [HttpOptions]
+    // public IActionResult GetCompaniesOptions()
+    // {
+    //     Response.Headers.Add("Allow", "GET, OPTIONS, POST");
+    //     return Ok();
+    // }
+
+    [HttpGet(Name = "GetCompanies")]
+    [Authorize(Roles = "Manager")]
+    public async Task<IActionResult> GetAllCompanies([FromQuery] CompanyParameters companyParameters, bool trackChanges)
     {
-        var companies = await _serviceManager.CompanyService.GetAllCompaniesAsync(trackChanges: false);
-        return Ok(companies);
+        var pagedResult =
+            await _serviceManager.CompanyService.GetAllCompaniesAsync(companyParameters, trackChanges: false);
+        Response.Headers.Add("X-Pagination", JsonSerializer.Serialize(pagedResult.metaData));
+        return Ok(pagedResult.companies);
     }
 
     [HttpGet("{companyId:guid}", Name = "CompanyById")]
+    [HttpCacheExpiration(CacheLocation = CacheLocation.Public, MaxAge = 60)]
+    [HttpCacheValidation(MustRevalidate = false)]
     public async Task<IActionResult> GetCompanyById(Guid companyId)
     {
         var companies = await _serviceManager.CompanyService.GetCompanyAsync(companyId, trackChanges: true);

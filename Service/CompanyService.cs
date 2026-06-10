@@ -21,34 +21,32 @@ internal sealed class CompanyService : ICompanyService
         _mapper = mapper;
     }
 
-    public async Task<(IEnumerable<CompanyDto> companies, MetaData metaData)> GetAllCompaniesAsync(CompanyParameters companyParameters,
+    public async Task<ApiOkResponse<(IEnumerable<CompanyDto> companies, MetaData metaData)>> GetAllCompaniesAsync(CompanyParameters companyParameters,
         bool trackChanges)
     {
         var companiesWithMetaDate = await _repositoryManager.Company.GetAllCompaniesAsync(companyParameters, trackChanges);
 
         var companiesDto = _mapper.Map<IEnumerable<CompanyDto>>(companiesWithMetaDate);
-
-        return (companies: companiesDto, metaData: companiesWithMetaDate.MetaData); 
-        
+        return new ApiOkResponse<(IEnumerable<CompanyDto> companies, MetaData metaData)>((companiesDto, companiesWithMetaDate.MetaData));
     }
 
-    public async Task<CompanyDto> GetCompanyAsync(Guid companyId, bool trackChanges)
+    public async Task<ApiOkResponse<CompanyDto>> GetCompanyAsync(Guid companyId, bool trackChanges)
     {
         var company = await GetCompanyAndCheckIfItExists(companyId, trackChanges);
         var companyDto = _mapper.Map<CompanyDto>(company);
-        return companyDto;
+        return new ApiOkResponse<CompanyDto>(companyDto);
     }
 
-    public async Task<CompanyDto> CreateCompanyAsync(CompanyForCreationDto company)
+    public async Task<ApiOkResponse<CompanyDto>> CreateCompanyAsync(CompanyForCreationDto company)
     {
         var companyEntity = _mapper.Map<Company>(company);
         _repositoryManager.Company.CreateCompany(companyEntity);
         await _repositoryManager.SaveAsync();
         var companyDto = _mapper.Map<CompanyDto>(companyEntity);
-        return companyDto;
+        return new ApiOkResponse<CompanyDto>(companyDto);
     }
 
-    public async Task<IEnumerable<CompanyDto>> GetByIdsAsync(IEnumerable<Guid> ids, bool trackChanges)
+    public async Task<ApiOkResponse<IEnumerable<CompanyDto>>> GetByIdsAsync(IEnumerable<Guid> ids, bool trackChanges)
     {
         if (ids is null)
             throw new IdParametersBadRequestException();
@@ -56,10 +54,10 @@ internal sealed class CompanyService : ICompanyService
         if (ids.Count() != companyEntities.Count())
             throw new CollectionByIdsBadRequestException();
         var companiesToReturn = _mapper.Map<IEnumerable<CompanyDto>>(companyEntities);
-        return companiesToReturn;
+        return new ApiOkResponse<IEnumerable<CompanyDto>>(companiesToReturn);
     }
 
-    public async Task<(IEnumerable<CompanyDto> companies, string ids)> CreateCompanyCollectionAsync
+    public async Task<ApiOkResponse<(IEnumerable<CompanyDto> companies, string ids)>> CreateCompanyCollectionAsync
         (IEnumerable<CompanyForCreationDto> companyCollection)
     {
         if (companyCollection is null)
@@ -77,23 +75,27 @@ internal sealed class CompanyService : ICompanyService
             _mapper.Map<IEnumerable<CompanyDto>>(companyEntities);
         var ids = string.Join(",", companyCollectionToReturn.Select(c => c.Id));
 
-        return (companies: companyCollectionToReturn, ids: ids);
+        return new ApiOkResponse<(IEnumerable<CompanyDto> companies, string ids)>((companyCollectionToReturn, ids));
     }
 
-    public async Task DeleteCompanyAsync(Guid companyId, bool trackChanges)
+    public async Task<ApiOkResponse<object?>> DeleteCompanyAsync(Guid companyId, bool trackChanges)
     {
         var company = await GetCompanyAndCheckIfItExists(companyId, trackChanges);
 
         _repositoryManager.Company.DeleteCompany(company);
         await _repositoryManager.SaveAsync();
+        return new ApiOkResponse<object?>(null);
     }
 
-    public async Task UpdateCompanyAsync(Guid companyId, CompanyForUpdateDto company, bool trackChanges)
+    public async Task<ApiOkResponse<CompanyDto>> UpdateCompanyAsync(Guid companyId, CompanyForUpdateDto company, bool trackChanges)
     {
         var companyEntity = await GetCompanyAndCheckIfItExists(companyId, trackChanges);
         _mapper.Map(company, companyEntity);
         await _repositoryManager.SaveAsync();
+        var companyDto = _mapper.Map<CompanyDto>(companyEntity);
+        return new ApiOkResponse<CompanyDto>(companyDto);
     }
+
 
     private async Task<Company> GetCompanyAndCheckIfItExists(Guid id, bool trackChanges)
     {

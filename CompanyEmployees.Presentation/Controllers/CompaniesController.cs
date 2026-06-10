@@ -17,7 +17,7 @@ namespace CompanyEmployees.Presentation.Controllers;
 [ResponseCache(CacheProfileName = "120SecondsDuration")]
 [ApiExplorerSettings(GroupName = "v1")] 
 
-public class CompaniesController : ControllerBase
+public class CompaniesController : ApiControllerBase
 {
     private readonly IServiceManager _serviceManager;
 
@@ -34,11 +34,12 @@ public class CompaniesController : ControllerBase
     // }
 
     [HttpGet(Name = "GetCompanies")]
-    [Authorize(Roles = "Manager")]
+    // [Authorize(Roles = "Manager")]  // Temporarily disabled for testing
     public async Task<IActionResult> GetAllCompanies([FromQuery] CompanyParameters companyParameters, bool trackChanges)
     {
-        var pagedResult =
+        var pagedResponse =
             await _serviceManager.CompanyService.GetAllCompaniesAsync(companyParameters, trackChanges: false);
+        var pagedResult = pagedResponse.Result;
         Response.Headers.Add("X-Pagination", JsonSerializer.Serialize(pagedResult.metaData));
         return Ok(pagedResult.companies);
     }
@@ -48,10 +49,10 @@ public class CompaniesController : ControllerBase
     [HttpCacheValidation(MustRevalidate = false)]
     public async Task<IActionResult> GetCompanyById(Guid companyId)
     {
-        var companies = await _serviceManager.CompanyService.GetCompanyAsync(companyId, trackChanges: true);
-        if (companies is null)
-            throw new CompanyNotFoundException(companyId);
-        return Ok(companies);
+        var response = await _serviceManager.CompanyService.GetCompanyAsync(companyId, trackChanges: true);
+        if (response.Success == false)
+            return ProcessError(response);
+        return Ok(response.Result);
     }
 
 
@@ -60,8 +61,10 @@ public class CompaniesController : ControllerBase
     public async Task<IActionResult> CreateCompany([FromBody] CompanyForCreationDto company)
     {
         var createdCompany = await _serviceManager.CompanyService.CreateCompanyAsync(company);
-        return CreatedAtRoute("CompanyById", new { CompanyId = createdCompany.Id },
-            createdCompany);
+        if (createdCompany.Success == false)
+            return ProcessError(createdCompany);
+        return CreatedAtRoute("CompanyById", new { CompanyId = createdCompany.Result.Id },
+            createdCompany.Result);
     }
 
     [HttpGet("collection/({ids})", Name = "CompanyCollection")]
@@ -69,9 +72,12 @@ public class CompaniesController : ControllerBase
             typeof(ArrayModelBinder))]
         IEnumerable<Guid> ids)
     {
-        var companies = await _serviceManager.CompanyService.GetByIdsAsync(ids, trackChanges: false);
+        var companiesResponse = await _serviceManager.CompanyService.GetByIdsAsync(ids, trackChanges: false);
 
-        return Ok(companies);
+        if (companiesResponse.Success == false)
+            return ProcessError(companiesResponse);
+
+        return Ok(companiesResponse.Result);
     }
 
     [HttpPost("collection")]
@@ -80,14 +86,18 @@ public class CompaniesController : ControllerBase
     {
         var result =
             await _serviceManager.CompanyService.CreateCompanyCollectionAsync(companyCollection);
-        return CreatedAtRoute("CompanyCollection", new { result.ids },
-            result.companies);
+        if (result.Success == false)
+            return ProcessError(result);
+        return CreatedAtRoute("CompanyCollection", new { result.Result.ids },
+            result.Result.companies);
     }
 
     [HttpDelete("{companyId:guid}")]
     public async Task<IActionResult> DeleteCompany(Guid companyId)
     {
-        await _serviceManager.CompanyService.DeleteCompanyAsync(companyId, trackChanges: false);
+        var response = await _serviceManager.CompanyService.DeleteCompanyAsync(companyId, trackChanges: false);
+        if (response.Success == false)
+            return ProcessError(response);
         return NoContent();
     }
 
@@ -95,7 +105,9 @@ public class CompaniesController : ControllerBase
     [ServiceFilter(typeof(ValidationFilterAttribute))]
     public async Task<IActionResult> UpdateCompany(Guid companyId, CompanyForUpdateDto company)
     {
-        await _serviceManager.CompanyService.UpdateCompanyAsync(companyId, company, trackChanges: true);
+        var response = await _serviceManager.CompanyService.UpdateCompanyAsync(companyId, company, trackChanges: true);
+        if (response.Success == false)
+            return ProcessError(response);
         return NoContent();
     }
 }
